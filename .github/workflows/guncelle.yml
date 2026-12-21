@@ -1,0 +1,21 @@
+name: IPTV 5 Gunluk Guncelleme
+on:
+  schedule:
+    - cron: "0 3 */5 * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guncelle
+        run: |
+          python3 -c 'import urllib.request as u,re;U="https://iptv-org."+"github.io/iptv/countries/tr.m3u";L=u.urlopen(u.Request(U,headers={"User-Agent":"Mozilla/5.0"})).read().decode("utf-8").splitlines();S={};exec("for i in range(len(L)-1):\n if L[i].startswith(\"#EXTINF\") and L[i+1].startswith(\"http\"):\n  inf,url=L[i].strip(),L[i+1].strip()\n  if \"trt\" in inf.lower() or re.search(r\"(hd|fhd|4k|1080|720|1440|2160|uhd)\",inf+url,re.I):\n   try:\n    p=u.urlopen(u.Request(url,headers={\"User-Agent\":\"Mozilla/5.0\"}),timeout=4).read().decode(\"utf-8\",\"ignore\");res=re.findall(r\"RESOLUTION=(\\d+)x(\\d+)\",p);mx=max([int(h) for _,h in res]) if res else 0\n    if \"#EXTM3U\" in p and (mx>=720 or not res): S[url]=inf\n   except:\n    if \"geo-blocked\" in inf.lower(): S[url]=inf");open("turkiye_final_hd.m3u","w",encoding="utf-8").writelines(["#EXTM3U\n"]+[f"{v}\n{k}\n" for k,v in sorted(S.items(),key=lambda x:x[1].split(",")[-1].lower())])'
+      - name: Push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add turkiye_final_hd.m3u
+          git diff --staged --quiet || (git commit -m "5 gunluk guncelleme" && git push)
